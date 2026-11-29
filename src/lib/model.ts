@@ -15,6 +15,7 @@ import {
   type ApiErrorLike,
 } from "./store";
 import type { CollectionKey } from "./collections";
+import { isTopStaffRole } from "./collections";
 import type { ThemeSettings } from "./theme";
 
 export type Grade = 7 | 8 | 9;
@@ -611,12 +612,14 @@ export const chatOwnerId = (c: Chat) => c.ownerId ?? c.createdBy;
 // مدیران گروه/کانال: مالک + کادری که مالک تعیین کرده
 export const isChatOwner = (c: Chat, u: User) => chatOwnerId(c) === u.id || u.role === "developer";
 export function isChatAdmin(c: Chat, u: User): boolean {
-  return isChatOwner(c, u) || (c.admins ?? []).includes(u.id);
+  return isChatOwner(c, u) || isStaff(u) || (c.admins ?? []).includes(u.id);
 }
 
 /** بررسی یک اختیار مشخص برای مدیر گروه/کانال */
 export function hasChatPerm(c: Chat, u: User, perm: keyof ChatAdminPerms): boolean {
   if (isChatOwner(c, u)) return true; // مالک همه اختیارات را دارد
+  // کادر مدرسه همه‌ی اختیارات را دارد؛ حذف کامل گفتگو فقط با مدیر و معاون آموزشی
+  if (isStaff(u)) return perm !== "remove" || isTopStaffRole(u.role);
   if (!(c.admins ?? []).includes(u.id)) return false;
   return !!c.adminPerms?.[u.id]?.[perm];
 }

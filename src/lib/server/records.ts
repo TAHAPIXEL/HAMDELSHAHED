@@ -13,6 +13,7 @@ import {
   isSensitiveViewerRole,
   type CollectionKey,
 } from "@/lib/collections";
+import { isTopStaffRole } from "@/lib/collections";
 import { normalizeTheme } from "@/lib/theme";
 import { HttpError } from "./http";
 import { CHAT_MAX_BYTES, isInlineAvatar, isStoredChatUrl, isStoredImageUrl } from "./storage";
@@ -304,15 +305,19 @@ async function enforceRules(viewer: Viewer, ops: SyncOp[]): Promise<void> {
         break;
       }
       case "chats": {
-        // غیرکادر فقط گفتگوهایی را تغییر می‌دهد که عضو یا سازنده‌ی آن است
-        if (sensitive) break;
+        // حذف کامل گفتگو برای همه‌ی نقش‌ها یکسان بررسی می‌شود (حتی کادر حساس)
         if (op.del) {
-          if (prev && !chatAccess(prev, viewer.id)) throw new HttpError(403, "اجازه‌ی حذف این گفتگو را ندارید.");
+          if (prev && (!chatAccess(prev, viewer) || !chatRemovable(prev, viewer))) {
+            throw new HttpError(403, "اجازه‌ی حذف این گفتگو را ندارید.");
+          }
           break;
         }
+        // کادر مدرسه (نقش‌های حساس) همه‌ی گفتگوهای گروهی و کانالی را تغییر می‌دهد
+        if (sensitive) break;
+        // غیرکادر فقط گفتگوهایی را تغییر می‌دهد که عضو یا سازنده‌ی آن است
         const next = op.d as Record<string, unknown>;
         if (prev) {
-          if (!chatAccess(prev, viewer.id)) throw new HttpError(403, "اجازه‌ی تغییر این گفتگو را ندارید.");
+          if (!chatAccess(prev, viewer)) throw new HttpError(403, "اجازه‌ی تغییر این گفتگو را ندارید.");
         } else if (next.createdBy !== viewer.id) {
           throw new HttpError(403, "گفتگو باید به نام خودتان ساخته شود.");
         }
@@ -372,9 +377,17 @@ async function enforceRules(viewer: Viewer, ops: SyncOp[]): Promise<void> {
   }
 }
 
-function chatAccess(chat: Record<string, unknown>, userId: string): boolean {
+function chatAccess(chat: Record<string, unknown>, viewer: Viewer): boolean {
   const members = Array.isArray(chat.memberIds) ? (chat.memberIds as unknown[]) : [];
-  return members.includes(userId) || chat.createdBy === userId || chat.ownerId === userId;
+  if (members.includes(viewer.id) || chat.createdBy === viewer.id || chat.ownerId === viewer.id) return true;
+  // کادر مدرسه به همه‌ی گفتگوهای گروهی و کانالی دسترسی دارد (گفتگوی خصوصی دیگران نه)
+  return viewer.role !== "student" && chat.type !== "direct";
+}
+
+/** حذف کامل گفتگو: مالک، سازنده، یا مدیر/معاون آموزشی (گفتگوی خصوصی را هر عضوی می‌تواند حذف کند) */
+function chatRemovable(chat: Record<string, unknown>, viewer: Viewer): boolean {
+  if (chat.type === "direct") return true;
+  return chat.createdBy === viewer.id || chat.ownerId === viewer.id || isTopStaffRole(viewer.role);
 }
 
 /** حذف نرم همه‌ی رکوردها (برای پاک‌سازی کامل توسط مدیر) */

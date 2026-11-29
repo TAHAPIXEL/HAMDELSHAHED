@@ -73,6 +73,10 @@ const CHAT_HISTORY = 300;
 
 const isStaffViewer = (v: Viewer) => v.role !== "student";
 
+/** میزبان کلاس: سازنده‌ی کلاس، یا هر عضو کادر مدرسه‌ای که وارد کلاس شده است */
+const isHostOf = (viewer: Viewer, room: { teacher_id: string } | null) =>
+  !!room && (room.teacher_id === viewer.id || isStaffViewer(viewer));
+
 export function roomIdOf(raw: unknown): string {
   const roomId = typeof raw === "string" ? raw.trim() : "";
   if (!ROOM_RE.test(roomId)) throw new HttpError(400, "شناسه‌ی کلاس نامعتبر است.");
@@ -104,8 +108,24 @@ async function roomRow(roomId: string): Promise<RoomRow | null> {
   return res.rows[0] ?? null;
 }
 
+/** پاک‌سازی کامل داده‌ی یک نشست کلاس پس از پایان */
+async function purgeClassSession(roomId: string, removeRoom: boolean): Promise<void> {
+  await query(`delete from hamdel_live_chat where room_id = $1`, [roomId]);
+  await query(`delete from hamdel_live_members where room_id = $1`, [roomId]);
+  await query(`delete from hamdel_signals where room_id = $1`, [roomId]);
+  if (removeRoom) {
+    // کلاس آزاد فقط برای همین نشست ساخته شده بود
+    await query(`delete from hamdel_live_rooms where room_id = $1`, [roomId]);
+    return;
+  }
+  await query(
+    `update hamdel_live_rooms set live = false, join_token = null, chat_open = true, updated_at = now() where room_id = $1`,
+    [roomId],
+  );
+}
+
 function requireTeacher(viewer: Viewer, room: RoomRow | null): RoomRow {
-  if (!room || room.teacher_id !== viewer.id) throw new HttpError(403, "فقط مدرس این کلاس می‌تواند این کار را انجام دهد.");
+  if (!room || !isHostOf(viewer, room)) throw new HttpError(403, "فقط کادر مدرسه می‌تواند این کار را انجام دهد.");
   return room;
 }
 
@@ -136,7 +156,7 @@ export async function getLiveState(viewer: Viewer, rawRoom: unknown): Promise<Li
     title: room?.title ?? "",
     kind: room?.kind === "free" ? "free" : "section",
     // لینک ورود فقط برای مدرس همان کلاس زنده نمایش داده می‌شود
-    joinToken: room?.live && room.teacher_id === viewer.id ? room.join_token : null,
+    joinToken: room?.live && isHostOf(viewer, room) ? room.join_token : null,
   };
 }
 
@@ -161,13 +181,13 @@ export async function liveTokenFor(
   const room = await roomRow(roomId);
   if (!room?.live) throw new HttpError(409, "کلاس هنوز شروع نشده است.");
   // کلاس آزاد: غیر از مدرس، فقط کسی که لینک یکتای همان کلاس را دارد وارد می‌شود
-  if (room.kind === "free" && room.teacher_id !== viewer.id) {
+  if (room.kind === "free" && !isHostOf(viewer, room)) {
     const tok = typeof rawJoin === "string" ? rawJoin.trim().toLowerCase() : "";
     if (!room.join_token || tok !== room.join_token) {
       throw new HttpError(403, "برای ورود به این کلاس، لینک کلاس را باز کنید.");
     }
   }
-  const isTeacher = room.teacher_id === viewer.id;
+  const isTeacher = isHostOf(viewer, room);
   const { url, token } = await mintLiveToken({
     roomId,
     identity: viewer.id,
@@ -219,9 +239,9 @@ export async function actLive(viewer: Viewer, body: ActBody): Promise<{ room: st
 
   if (action === "end") {
     const room = requireTeacher(viewer, await roomRow(roomId));
-    // پایان کلاس، لینک ورود را باطل می‌کند
-    await query(`update hamdel_live_rooms set live = false, join_token = null, updated_at = now() where room_id = $1`, [room.room_id]);
     await closeLiveRoom(roomId);
+    // پایان کلاس: لینک باطل و همه‌ی داده‌ی زنده‌ی کلاس (چت، حاضرین، سیگنال‌ها) پاک می‌شود؛ کلاس بعدی از صفر شروع می‌شود
+    await purgeClassSession(room.room_id, room.kind === "free");
     return;
   }
 
@@ -278,7 +298,7 @@ export async function postClassChat(viewer: Viewer, body: ActBody): Promise<void
 
   const room = await roomRow(roomId);
   if (!room?.live) throw new HttpError(409, "کلاس هم‌اکنون فعال نیست.");
-  const isTeacher = room.teacher_id === viewer.id;
+  const isTeacher = isHostOf(viewer, room);
   if (!isTeacher && !room.chat_open) throw new HttpError(403, "چت توسط مدرس بسته شده است.");
 
   await query(

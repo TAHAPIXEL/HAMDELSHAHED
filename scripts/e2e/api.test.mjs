@@ -367,14 +367,29 @@ async function main() {
     assert.equal((await req("POST", "/api/classroom/chat", { token: tokenA, body: { room: "7-1", id: `e-${uid()}`, text: "   " } })).status, 400);
   });
 
-  await check("class chat: history survives the end of the class; new messages are refused", async () => {
+  await check("class chat: ending the class deletes its chat; new messages are refused", async () => {
     const id = `${studentA.id}-${uid()}`;
     await req("POST", "/api/classroom/chat", { token: tokenA, body: { room: "7-1", id, text: "پیش از پایان" } });
     assert.equal((await req("POST", "/api/classroom", { token: teacherToken, body: { room: "7-1", action: "end" } })).status, 200);
     const h = await req("GET", "/api/classroom/chat?room=7-1", { token: tokenA });
     assert.equal(h.status, 200);
-    assert.ok(h.json.messages.some((x) => x.id === id), "message stays in the database");
+    assert.ok(!h.json.messages.some((x) => x.id === id), "the ended class chat must be purged");
     assert.equal((await req("POST", "/api/classroom/chat", { token: tokenA, body: { room: "7-1", id: `z-${uid()}`, text: "بعد" } })).status, 409);
+  });
+
+  await check("class: a new class after the end starts with an empty chat", async () => {
+    assert.equal((await req("POST", "/api/classroom", { token: teacherToken, body: { room: "7-1", action: "start", title: "ریاضی تازه" } })).status, 200);
+    const h = await req("GET", "/api/classroom/chat?room=7-1", { token: tokenA });
+    assert.equal(h.status, 200);
+    assert.equal(h.json.messages.length, 0, "zero messages from the previous session");
+  });
+
+  await check("class: another staff member joins as host and can end the class; students cannot", async () => {
+    const t = await req("POST", "/api/classroom/token", { token: principalToken, body: { room: "7-1" } });
+    assert.equal(t.status, 200, JSON.stringify(t.json));
+    assert.equal(t.json.canPublish, true, "staff who joins gets full host rights");
+    assert.equal((await req("POST", "/api/classroom", { token: tokenA, body: { room: "7-1", action: "end" } })).status, 403);
+    assert.equal((await req("POST", "/api/classroom", { token: principalToken, body: { room: "7-1", action: "end" } })).status, 200);
   });
 
   let groupId;
@@ -393,6 +408,13 @@ async function main() {
     const sa = await req("GET", "/api/state", { token: tokenA });
     assert.ok(sa.json.rows.some((r) => r.c === "messages" && r.id === msg.id));
     assert.ok(!sa.json.rows.some((r) => r.c === "chats" && r.id === secret.id), "student A must not see B's direct chat");
+  });
+
+  await check("staff: a principal sees a student group they are not in; a non-top staff cannot delete it", async () => {
+    const pr = await req("GET", "/api/state", { token: principalToken });
+    assert.ok(pr.json.rows.some((r) => r.c === "chats" && r.id === groupId), "principal must see the group");
+    const del = await req("POST", "/api/state/sync", { token: teacherToken, body: { ops: [{ c: "chats", id: groupId, del: true }] } });
+    assert.equal(del.status, 403, "teacher is not the creator and not top staff");
   });
 
   await check("a student cannot post a message as someone else", async () => {
