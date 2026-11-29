@@ -1,6 +1,7 @@
 "use client";
 
 import { AppearanceCard } from "./Appearance";
+import { FileManagerModal } from "./FileManager";
 import { useRef, useState } from "react";
 import { THEME_PRESETS } from "@/lib/theme";
 import {
@@ -30,6 +31,7 @@ import {
   Crown,
   ClipboardList,
   Megaphone,
+  HardDrive,
 } from "lucide-react";
 import {
   DB,
@@ -326,6 +328,7 @@ export default function Profile({
   const [changing, setChanging] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const { settings: themeSettings } = useThemeSettings();
   const themeLabel = THEME_PRESETS.find((p) => p.id === themeSettings.presetId)?.label ?? "پوسته‌ی سفارشی";
   const isDev = me.role === "developer";
@@ -462,6 +465,23 @@ export default function Profile({
         <Modal open={appearanceOpen} onClose={() => setAppearanceOpen(false)} title="تنظیمات ظاهری" icon={<Palette className="size-4 text-accent" />} page>
           <AppearanceCard bare />
         </Modal>
+
+        {/* پوشه‌ی فایل‌های دستگاه: مدیریت کش تصاویر، صوت، ویدیو و فایل‌ها */}
+        <button
+          type="button"
+          onClick={() => setFilesOpen(true)}
+          className="card anim-fade-up mb-5 flex w-full items-center gap-3 p-4 text-right transition hover:bg-surface-2 active:scale-[0.99]"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-500">
+            <HardDrive className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-black text-slate-800 dark:text-slate-100">حذف فایل های همدل</span>
+            <span className="mt-0.5 block truncate text-[11.5px] font-semibold text-slate-400">فضای مصرفی تصاویر، صوت، ویدیو و فایل‌ها روی این دستگاه</span>
+          </span>
+          <ChevronLeft className="size-5 shrink-0 text-slate-400" />
+        </button>
+        <FileManagerModal open={filesOpen} onClose={() => setFilesOpen(false)} />
 
         {/* اطلاعات حساب */}
         <div className="card anim-fade-up mb-5 p-5">

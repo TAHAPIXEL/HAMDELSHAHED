@@ -55,3 +55,7 @@ export const isManagerRole = (role?: string | null) =>
 
 export const isSensitiveViewerRole = (role?: string | null) =>
   (SENSITIVE_VIEWER_ROLES as readonly string[]).includes(role ?? "");
+
+/** مدیر و معاون آموزشی (و مدیر ارشد): بالاترین سطح دسترسی در گفتگوها و کلاس‌ها */
+export const isTopStaffRole = (role?: string | null) =>
+  role === "principal" || role === "edu_deputy" || role === "developer";
