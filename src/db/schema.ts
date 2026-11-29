@@ -3,7 +3,7 @@
 //  تمام اسکریپت‌ها idempotent هستند و با قفل advisory از اجرای هم‌زمان جلوگیری می‌شود.
 // ----------------------------------------------------------------------------
 
-export const SCHEMA_VERSION = "2026-11-22-v4";
+export const SCHEMA_VERSION = "2026-11-29-v5";
 
 export const SCHEMA_SQL = `
 begin;
@@ -101,6 +101,37 @@ create table if not exists hamdel_live_chat (
 );
 create index if not exists hamdel_live_chat_room_idx on hamdel_live_chat (room_id, created_at);
 
+-- صف اعلان‌ها: هر اعلان برای یک کاربر؛ dedupe جلوی ارسال دوباره‌ی یک رویداد را می‌گیرد
+create table if not exists hamdel_notifications (
+  id         bigserial primary key,
+  user_id    text not null,
+  category   text not null,
+  title      text not null,
+  body       text not null default '',
+  chat_id    text,
+  view       text not null default '',
+  tag        text not null default '',
+  silent     boolean not null default false,
+  vibrate    boolean not null default false,
+  dedupe     text not null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists hamdel_notifications_dedupe_uq on hamdel_notifications (user_id, dedupe);
+create index if not exists hamdel_notifications_user_idx on hamdel_notifications (user_id, id);
+create index if not exists hamdel_notifications_created_idx on hamdel_notifications (created_at);
+
+-- اشتراک‌های Web Push مرورگر و ویندوز (هر دستگاه یک endpoint)
+create table if not exists hamdel_push_subs (
+  endpoint   text primary key,
+  user_id    text not null,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists hamdel_push_subs_user_idx on hamdel_push_subs (user_id);
+
+alter table hamdel_notifications enable row level security;
+alter table hamdel_push_subs enable row level security;
 alter table hamdel_live_chat enable row level security;
 alter table hamdel_live_rooms enable row level security;
 alter table hamdel_live_members enable row level security;

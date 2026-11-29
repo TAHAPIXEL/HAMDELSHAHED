@@ -16,6 +16,7 @@ import {
 import { isTopStaffRole } from "@/lib/collections";
 import { normalizeTheme } from "@/lib/theme";
 import { HttpError } from "./http";
+import { scheduleSyncNotifications } from "./notify";
 import { CHAT_MAX_BYTES, isInlineAvatar, isStoredChatUrl, isStoredImageUrl } from "./storage";
 import type { Viewer } from "./session";
 
@@ -233,6 +234,7 @@ export async function applySyncOps(viewer: Viewer, raw: unknown): Promise<number
       ops.map((o) => o.del === true),
     ],
   );
+  scheduleSyncNotifications(ops);
   return rows.reduce((max, r) => Math.max(max, r.rev), 0);
 }
 

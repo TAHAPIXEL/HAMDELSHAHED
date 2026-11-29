@@ -417,6 +417,91 @@ async function main() {
     assert.equal(del.status, 403, "teacher is not the creator and not top staff");
   });
 
+  // ---- اعلان‌ها ----
+  let notifyHead = 0;
+  await check("notifications: settings default to on and the endpoint answers", async () => {
+    const r = await req("GET", "/api/notifications/settings", { token: tokenB });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.settings.enabled, true);
+    assert.equal(r.json.settings.categories.msg_group.on, true);
+    assert.equal(r.json.settings.categories.msg_group.sound, true);
+  });
+
+  await check("notifications: poll without a cursor starts from the head (no old items)", async () => {
+    const r = await req("GET", "/api/notifications/poll", { token: tokenB });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json.items, []);
+    assert.equal(typeof r.json.head, "number");
+    notifyHead = r.json.head;
+  });
+
+  await check("notifications: a group message reaches the other member, never the sender", async () => {
+    const id = `m_${uid()}`;
+    const send = await req("POST", "/api/state/sync", { token: tokenA, body: { ops: [{ c: "messages", id, d: { id, chatId: groupId, senderId: studentA.id, text: "تکلیف فردا", createdAt: Date.now() } }] } });
+    assert.equal(send.status, 200);
+    const got = await req("GET", `/api/notifications/poll?after=${notifyHead}&wait=10`, { token: tokenB });
+    assert.equal(got.status, 200);
+    const item = got.json.items.find((x) => x.tag === `chat:${groupId}`);
+    assert.ok(item, "student B must be notified");
+    assert.equal(item.category, "msg_group");
+    assert.ok(item.body.includes("تکلیف فردا"), "preview is on by default");
+    const mine = await req("GET", `/api/notifications/poll?after=${notifyHead}&wait=0`, { token: tokenA });
+    assert.ok(!mine.json.items.some((x) => x.tag === `chat:${groupId}`), "the sender is not notified");
+    notifyHead = got.json.head;
+    const again = await req("POST", "/api/state/sync", { token: tokenA, body: { ops: [{ c: "messages", id, d: { id, chatId: groupId, senderId: studentA.id, text: "تکلیف فردا", createdAt: Date.now() } }] } });
+    assert.equal(again.status, 200);
+    await new Promise((r) => setTimeout(r, 1500));
+    const dup = await req("GET", `/api/notifications/poll?after=${notifyHead}&wait=0`, { token: tokenB });
+    assert.equal(dup.json.items.filter((x) => x.tag === `chat:${groupId}`).length, 0, "the same message is announced once");
+  });
+
+  await check("notifications: a muted category is not queued; hidden preview uses the generic text", async () => {
+    const off = await req("PUT", "/api/notifications/settings", { token: tokenB, body: { categories: { msg_group: { on: false } } } });
+    assert.equal(off.status, 200);
+    assert.equal(off.json.settings.categories.msg_group.on, false);
+    const id1 = `m_${uid()}`;
+    await req("POST", "/api/state/sync", { token: tokenA, body: { ops: [{ c: "messages", id: id1, d: { id: id1, chatId: groupId, senderId: studentA.id, text: "خاموش", createdAt: Date.now() } }] } });
+    await new Promise((r) => setTimeout(r, 1500));
+    const none = await req("GET", `/api/notifications/poll?after=${notifyHead}&wait=0`, { token: tokenB });
+    assert.equal(none.json.items.filter((x) => x.tag === `chat:${groupId}`).length, 0, "muted category stays silent");
+    await req("PUT", "/api/notifications/settings", { token: tokenB, body: { categories: { msg_group: { on: true } }, showPreview: false } });
+    const id2 = `m_${uid()}`;
+    await req("POST", "/api/state/sync", { token: tokenA, body: { ops: [{ c: "messages", id: id2, d: { id: id2, chatId: groupId, senderId: studentA.id, text: "راز", createdAt: Date.now() } }] } });
+    const hid = await req("GET", `/api/notifications/poll?after=${notifyHead}&wait=10`, { token: tokenB });
+    const item = hid.json.items.find((x) => x.tag === `chat:${groupId}`);
+    assert.ok(item, "notified again after turning it back on");
+    assert.ok(!item.body.includes("راز"), "hidden preview does not show the message text");
+    await req("PUT", "/api/notifications/settings", { token: tokenB, body: { showPreview: true } });
+    notifyHead = hid.json.head;
+  });
+
+  await check("notifications: invalid quiet-hour times are ignored; valid ones are saved", async () => {
+    const bad = await req("PUT", "/api/notifications/settings", { token: tokenB, body: { quiet: { enabled: true, from: "25:00", to: "07:00" } } });
+    assert.equal(bad.json.settings.quiet.from, "23:00", "bad time keeps the default");
+    assert.equal(bad.json.settings.quiet.enabled, true);
+    const ok = await req("PUT", "/api/notifications/settings", { token: tokenB, body: { quiet: { enabled: false, from: "22:30", to: "06:45" } } });
+    assert.equal(ok.json.settings.quiet.from, "22:30");
+    assert.equal(ok.json.settings.quiet.enabled, false);
+  });
+
+  await check("notifications: a partial category change keeps its sibling fields and other categories", async () => {
+    const before = await req("GET", "/api/notifications/settings", { token: tokenB });
+    const cat = before.json.settings.categories.msg_group;
+    const r = await req("PUT", "/api/notifications/settings", { token: tokenB, body: { categories: { msg_group: { on: false } } } });
+    const after = r.json.settings;
+    assert.equal(after.categories.msg_group.on, false, "the changed field is saved");
+    assert.equal(after.categories.msg_group.sound, cat.sound, "sound is untouched");
+    assert.equal(after.categories.msg_group.vibrate, cat.vibrate, "vibrate is untouched");
+    assert.deepEqual(after.categories.msg_private, before.json.settings.categories.msg_private, "other categories are untouched");
+    const again = await req("GET", "/api/notifications/settings", { token: tokenB });
+    assert.equal(again.json.settings.categories.msg_group.on, false, "the change persists");
+    await req("PUT", "/api/notifications/settings", { token: tokenB, body: { categories: { msg_group: { on: true } } } });
+  });
+
+  await check("notifications: poll requires a session", async () => {
+    assert.equal((await req("GET", "/api/notifications/poll")).status, 401);
+  });
+
   await check("a student cannot post a message as someone else", async () => {
     const fid = `m_${uid()}`;
     const r = await req("POST", "/api/state/sync", { token: tokenA, body: { ops: [{ c: "messages", id: fid, d: { id: fid, chatId: groupId, senderId: studentB.id, text: "جعلی", createdAt: 1 } }] } });

@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { query } from "@/db";
 import { HttpError, rateLimit } from "./http";
+import { scheduleClassStartNotice } from "./notify";
 import type { Viewer } from "./session";
 import { MAX_LISTENERS, closeLiveRoom, mintLiveToken, openLiveRoom, setSpeakPermission } from "./livekit";
 
@@ -234,6 +235,8 @@ export async function actLive(viewer: Viewer, body: ActBody): Promise<{ room: st
                   live = true, updated_at = now()`,
       [roomId, viewer.id, title, kind, randomCode(12)],
     );
+    // فقط در شروع تازه اعلان می‌رود (نه وقتی مدرس دوباره به کلاس در حال اجرا وارد می‌شود)
+    if (!room?.live && kind === "section") scheduleClassStartNotice(viewer, roomId, title);
     return { room: roomId };
   }
 

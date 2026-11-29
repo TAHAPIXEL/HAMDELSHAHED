@@ -5,6 +5,8 @@ import { currentUser, ensureSeed, logout, restoreSession, type User } from "@/li
 import { Splash, ToastProvider } from "@/components/ui";
 import Auth from "@/components/Auth";
 import Shell from "@/components/Shell";
+import PermissionGate from "@/components/PermissionGate";
+import { stopNativeNotify } from "@/lib/notifyClient";
 
 export default function Page() {
   const [ready, setReady] = useState(false);
@@ -33,6 +35,7 @@ export default function Page() {
   }, []);
 
   const handleLogout = () => {
+    void stopNativeNotify();
     logout();
     setUser(null);
   };
@@ -60,6 +63,8 @@ export default function Page() {
       ) : (
         <Auth onAuth={(u) => setUser(u)} />
       )}
+      {/* دروازه‌ی دسترسی: پس از لودینگ، روی هر صفحه‌ای که باز است می‌نشیند و در هر بازگشت به برنامه بررسی می‌شود */}
+      {ready && <PermissionGate />}
     </ToastProvider>
   );
 }
