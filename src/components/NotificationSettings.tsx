@@ -11,8 +11,10 @@ import {
   type NotifySettings,
 } from "@/lib/notify";
 import {
+  batteryExempt,
   ensurePushSubscription,
   fetchNotifySettings,
+  requestBatteryExemption,
   openAppSettings,
   pushSubscribed,
   pushSupported,
@@ -92,6 +94,7 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
   const [vapid, setVapid] = useState<string | null>(null);
   const [notifyPerm, setNotifyPerm] = useState<PermState>("prompt");
   const [pushOn, setPushOn] = useState(false);
+  const [batt, setBatt] = useState<boolean | "unsupported">("unsupported");
   const native = isNativeApp();
   const palette = paletteOf(theme);
 
@@ -117,6 +120,17 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
       alive = false;
     };
   }, [open]);
+
+  // وضعیت استثنای باتری: هنگام باز شدن و هر بار که کاربر از تنظیمات دستگاه برمی‌گردد
+  useEffect(() => {
+    if (!open || !native) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") void batteryExempt().then(setBatt);
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [open, native]);
 
   const update = async (patch: Parameters<typeof saveNotifySettings>[0], optimistic: NotifySettings) => {
     const prev = s;
@@ -213,6 +227,28 @@ export function NotificationsModal({ open, onClose }: { open: boolean; onClose: 
               )}
             </Row>
           ) : null}
+          {native && batt !== "unsupported" && (
+            <Row
+              title="محدودیت باتری"
+              desc={
+                batt
+                  ? "همدل از محدودیت باتری مستثنا است؛ اعلان‌ها وقتی برنامه بسته است هم به‌موقع می‌رسند"
+                  : "برای اعلان به‌موقع وقتی برنامه بسته است، همدل را از محدودیت باتری مستثنا کنید"
+              }
+            >
+              {batt ? (
+                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[11.5px] font-black text-emerald-600 dark:text-emerald-400">مستثنا</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void requestBatteryExemption()}
+                  className="rounded-xl bg-accent px-3.5 py-2 text-[12px] font-black text-on-accent"
+                >
+                  اجازه
+                </button>
+              )}
+            </Row>
+          )}
         </Section>
 
         <Section title="نمایش">

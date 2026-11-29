@@ -26,6 +26,8 @@ interface HamdelNotifyPlugin {
   takePendingOpen(): Promise<{ chatId?: string | null; view?: string }>;
   start(opts: { token: string; baseUrl: string }): Promise<void>;
   stop(): Promise<void>;
+  batteryStatus(): Promise<{ ignored: boolean }>;
+  requestIgnoreBattery(): Promise<void>;
 }
 
 const AppPerms = registerPlugin<AppPermissionsPlugin>("AppPermissions");
@@ -275,6 +277,27 @@ export async function stopNativeNotify(): Promise<void> {
   if (!isNativeApp()) return;
   try {
     await NotifyNative.stop();
+  } catch {
+    // ignore
+  }
+}
+
+/** آیا همدل از محدودیت باتری اندروید مستثنا است؟ (فقط در APK؛ در مرورگر «unsupported») */
+export async function batteryExempt(): Promise<boolean | "unsupported"> {
+  if (!isNativeApp()) return "unsupported";
+  try {
+    const r = await NotifyNative.batteryStatus();
+    return r.ignored === true;
+  } catch {
+    return "unsupported";
+  }
+}
+
+/** دیالوگ سیستم برای مستثنا کردن همدل از محدودیت باتری */
+export async function requestBatteryExemption(): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await NotifyNative.requestIgnoreBattery();
   } catch {
     // ignore
   }
