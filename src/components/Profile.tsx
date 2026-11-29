@@ -34,6 +34,7 @@ import {
   Megaphone,
   HardDrive,
   Bell,
+  Download,
 } from "lucide-react";
 import {
   DB,
@@ -52,6 +53,10 @@ import {
 } from "@/lib/model";
 import { Avatar, Btn, Chip, Field, Modal, SecretReveal, inputCls, useDbTick, useToast } from "./ui";
 import { useThemeSettings } from "./Appearance";
+import { isNativeApp } from "@/lib/native";
+
+/** آخرین نسخه‌ی APK اندروید از GitHub Release */
+const ANDROID_APK_URL = "https://github.com/TAHAPIXEL/HAMDELSHAHED/releases/download/android-latest/hamdel.apk";
 
 /** ذخیره‌ی آدرس عکس (که قبلاً در فضای ابری ذخیره شده) در پروفایل کاربر؛ اگر کاربر پیدا نشود false */
 function saveAvatarUrl(userId: string, url: string): boolean {
@@ -502,6 +507,26 @@ export default function Profile({
           <ChevronLeft className="size-5 shrink-0 text-slate-400" />
         </button>
         <FileManagerModal open={filesOpen} onClose={() => setFilesOpen(false)} />
+
+        {/* دریافت اپ اندروید: فقط در مرورگر نشان داده می‌شود (داخل خود اپ لازم نیست) */}
+        {!isNativeApp() && (
+          <a
+            href={ANDROID_APK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            download
+            className="card anim-fade-up mb-5 flex w-full items-center gap-3 p-4 text-right transition hover:bg-surface-2 active:scale-[0.99]"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-500">
+              <Download className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-black text-slate-800 dark:text-slate-100">دریافت اپ اندروید</span>
+              <span className="mt-0.5 block truncate text-[11.5px] font-semibold text-slate-400">فایل نصب APK آخرین نسخه‌ی همدل برای گوشی اندروید</span>
+            </span>
+            <ChevronLeft className="size-5 shrink-0 text-slate-400" />
+          </a>
+        )}
 
         {/* اطلاعات حساب */}
         <div className="card anim-fade-up mb-5 p-5">
