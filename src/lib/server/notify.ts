@@ -382,12 +382,16 @@ export async function pollNotifications(viewer: Viewer, afterId: number | null, 
     );
     return Number(rows[0]?.head ?? 0);
   };
-  const { rows: themeRows } = await query<{ theme: unknown }>(
-    `select data->'theme' as theme from hamdel_records where collection = 'users' and id = $1 and deleted = false`,
-    [viewer.id],
-  );
-  const palette = paletteOf(themeRows[0]?.theme);
-  if (afterId === null) return { items: [], head: await headOf(), palette };
+  // تم در لحظه‌ی پاسخ خوانده می‌شود (نه در شروع انتظار طولانی): اگر کاربر تم را عوض کند،
+  // اعلانی که بعد از آن می‌رسد با رنگ تازه نشان داده شود
+  const paletteNow = async () => {
+    const { rows } = await query<{ theme: unknown }>(
+      `select data->'theme' as theme from hamdel_records where collection = 'users' and id = $1 and deleted = false`,
+      [viewer.id],
+    );
+    return paletteOf(rows[0]?.theme);
+  };
+  if (afterId === null) return { items: [], head: await headOf(), palette: await paletteNow() };
 
   const deadline = Date.now() + waitMs;
   for (;;) {
@@ -422,7 +426,7 @@ export async function pollNotifications(viewer: Viewer, afterId: number | null, 
           vibrate: r.vibrate,
         })),
         head: rows.length ? Number(rows[rows.length - 1].id) : afterId,
-        palette,
+        palette: await paletteNow(),
       };
     }
     await new Promise((r) => setTimeout(r, 1500));
