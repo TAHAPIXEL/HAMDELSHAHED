@@ -12,8 +12,6 @@ export default function Page() {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState("");
-  // دروازه‌ی دسترسی‌ها: بعد از لودینگ و پیش از ورود/پوسته، یک‌بار در هر اجرا چک می‌شود
-  const [gateOpen, setGateOpen] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -53,8 +51,6 @@ export default function Page() {
     <ToastProvider>
       {!ready ? (
         <Splash />
-      ) : gateOpen ? (
-        <PermissionGate onDone={() => setGateOpen(false)} />
       ) : loadError ? (
         <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
           <p className="text-sm font-bold text-rose-600">{loadError}</p>
@@ -67,6 +63,8 @@ export default function Page() {
       ) : (
         <Auth onAuth={(u) => setUser(u)} />
       )}
+      {/* دروازه‌ی دسترسی: پس از لودینگ، روی هر صفحه‌ای که باز است می‌نشیند و در هر بازگشت به برنامه بررسی می‌شود */}
+      {ready && <PermissionGate />}
     </ToastProvider>
   );
 }

@@ -43,7 +43,8 @@ export async function readPerms(): Promise<PermStatus> {
       const r = await AppPerms.status();
       return { notifications: toState(r.notifications), microphone: toState(r.microphone), camera: toState(r.camera) };
     } catch {
-      return { notifications: "prompt", microphone: "prompt", camera: "prompt" };
+      // افزونه‌ی مجوزها در این نسخه‌ی برنامه نیست (مثلاً APK قدیمی): دروازه نباید کاربر را قفل کند
+      return { notifications: "unsupported", microphone: "unsupported", camera: "unsupported" };
     }
   }
   const out: PermStatus = { notifications: "unsupported", microphone: "prompt", camera: "prompt" };
