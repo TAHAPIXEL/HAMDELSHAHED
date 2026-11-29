@@ -2,6 +2,7 @@
 
 import { AppearanceCard } from "./Appearance";
 import { FileManagerModal } from "./FileManager";
+import { NotificationsModal } from "./NotificationSettings";
 import { useRef, useState } from "react";
 import { THEME_PRESETS } from "@/lib/theme";
 import {
@@ -32,6 +33,7 @@ import {
   ClipboardList,
   Megaphone,
   HardDrive,
+  Bell,
 } from "lucide-react";
 import {
   DB,
@@ -329,6 +331,7 @@ export default function Profile({
   const [editOpen, setEditOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const { settings: themeSettings } = useThemeSettings();
   const themeLabel = THEME_PRESETS.find((p) => p.id === themeSettings.presetId)?.label ?? "پوسته‌ی سفارشی";
   const isDev = me.role === "developer";
@@ -465,6 +468,23 @@ export default function Profile({
         <Modal open={appearanceOpen} onClose={() => setAppearanceOpen(false)} title="تنظیمات ظاهری" icon={<Palette className="size-4 text-accent" />} page>
           <AppearanceCard bare />
         </Modal>
+
+        {/* اعلان‌ها: روشن/خاموش، دسته‌ها، صدا، لرزش، ساعت سکوت (تمام‌صفحه) */}
+        <button
+          type="button"
+          onClick={() => setNotifyOpen(true)}
+          className="card anim-fade-up mb-5 flex w-full items-center gap-3 p-4 text-right transition hover:bg-surface-2 active:scale-[0.99]"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
+            <Bell className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-black text-slate-800 dark:text-slate-100">اعلان‌ها</span>
+            <span className="mt-0.5 block truncate text-[11.5px] font-semibold text-slate-400">کدام اعلان‌ها، با چه صدا و لرزش، و ساعت سکوت</span>
+          </span>
+          <ChevronLeft className="size-5 shrink-0 text-slate-400" />
+        </button>
+        <NotificationsModal open={notifyOpen} onClose={() => setNotifyOpen(false)} />
 
         {/* پوشه‌ی فایل‌های دستگاه: مدیریت کش تصاویر، صوت، ویدیو و فایل‌ها */}
         <button

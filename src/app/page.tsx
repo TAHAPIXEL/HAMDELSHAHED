@@ -5,11 +5,15 @@ import { currentUser, ensureSeed, logout, restoreSession, type User } from "@/li
 import { Splash, ToastProvider } from "@/components/ui";
 import Auth from "@/components/Auth";
 import Shell from "@/components/Shell";
+import PermissionGate from "@/components/PermissionGate";
+import { stopNativeNotify } from "@/lib/notifyClient";
 
 export default function Page() {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState("");
+  // دروازه‌ی دسترسی‌ها: بعد از لودینگ و پیش از ورود/پوسته، یک‌بار در هر اجرا چک می‌شود
+  const [gateOpen, setGateOpen] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +37,7 @@ export default function Page() {
   }, []);
 
   const handleLogout = () => {
+    void stopNativeNotify();
     logout();
     setUser(null);
   };
@@ -48,6 +53,8 @@ export default function Page() {
     <ToastProvider>
       {!ready ? (
         <Splash />
+      ) : gateOpen ? (
+        <PermissionGate onDone={() => setGateOpen(false)} />
       ) : loadError ? (
         <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
           <p className="text-sm font-bold text-rose-600">{loadError}</p>

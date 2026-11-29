@@ -35,6 +35,16 @@
             android:exported="false"
             android:foregroundServiceType="microphone|camera|mediaPlayback" />
 
+        <!-- اعلان‌ها وقتی برنامه بسته است: یک حلقه‌ی دریافت سبک با اعلان ثابت و کم‌اهمیت -->
+        <service
+            android:name=".NotifyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Receives chat, notice and class notifications while the app is closed" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -63,6 +73,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- نمایش اعلان وضعیت کلاس (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />

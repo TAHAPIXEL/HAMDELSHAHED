@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { themeBootScript } from "@/lib/theme";
-import AppBoot from "@/components/AppBoot";
 
 export const metadata: Metadata = {
   title: "هَمدِل | دبیرستان شاهد شهیدان فهیمی",
@@ -38,7 +37,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="bg-app text-slate-900 antialiased">
         {children}
-        <AppBoot />
       </body>
     </html>
   );

@@ -48,11 +48,15 @@ import Exams from "./Exams";
 import Attendance from "./Attendance";
 import { ClassroomPage } from "./Classroom";
 import Notices from "./Notices";
+import NotifyCenter from "./NotifyCenter";
 import Admin from "./Admin";
 import Profile from "./Profile";
 import Homework from "./Homework";
 
 export type View = "chats" | "classes" | "homework" | "exams" | "attendance" | "notices" | "admin" | "profile";
+
+/** بخش‌هایی که اعلان می‌تواند به آن‌ها ببرد */
+const NOTIFY_VIEWS: View[] = ["chats", "classes", "homework", "exams", "notices"];
 
 const titles: Record<View, string> = {
   chats: "گفتگوها",
@@ -406,6 +410,13 @@ export default function Shell({ user: initialUser, onLogout }: { user: User; onL
 
   return (
     <div className="flex h-dvh overflow-hidden bg-app text-slate-900 dark:bg-scrim dark:text-slate-100">
+      {/* اعلان داخل برنامه (بنر با رنگ تم) و گوش دادن به اعلان‌های تازه */}
+      <NotifyCenter
+        onOpen={(t) => {
+          if (t.chatId) openChatFromShell(t.chatId);
+          else if (NOTIFY_VIEWS.includes(t.view as View)) go(t.view as View);
+        }}
+      />
       {/* سایدبار دسکتاپ */}
       <aside className="hidden w-72 shrink-0 border-l border-line/70 bg-surface/80 backdrop-blur-xl dark:border-white/5 dark:bg-ink/60 lg:block">
         {sidebar}
