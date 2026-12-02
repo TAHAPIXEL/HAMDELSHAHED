@@ -9,9 +9,10 @@
  */
 
 import { registerPlugin } from "@capacitor/core";
-import { isNativeApp } from "./native";
+import { isNativeApp } from "./platform";
 import { getToken } from "./store";
 import { normalizeNotifySettings, type NotifySettings, type NotifyCategory, type PollResult } from "./notify";
+import { apiUrl } from "./apiBase";
 
 export type PermState = "granted" | "prompt" | "denied" | "unsupported";
 export type PermKey = "notifications" | "microphone" | "camera";
@@ -126,7 +127,7 @@ export async function ensurePushSubscription(vapidPublicKey: string | null): Pro
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapidPublicKey) });
     }
     const json = sub.toJSON();
-    await fetch("/api/notifications/push", {
+    await fetch(apiUrl("/api/notifications/push"), {
       method: "POST",
       headers: { "content-type": "application/json", Authorization: `Bearer ${getToken() ?? ""}` },
       body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
@@ -169,7 +170,7 @@ function cacheSettings(s: NotifySettings) {
 }
 
 async function authed<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...init,
     cache: "no-store",
     headers: { "content-type": "application/json", Authorization: `Bearer ${getToken() ?? ""}`, ...(init.headers ?? {}) },
@@ -222,7 +223,7 @@ export function startInbox(onBatch: (b: InboxBatch) => void): () => void {
       try {
         ctrl = new AbortController();
         const q = after === null ? "" : `?after=${after}&wait=20`;
-        const res = await fetch(`/api/notifications/poll${q}`, {
+        const res = await fetch(apiUrl(`/api/notifications/poll${q}`), {
           cache: "no-store",
           signal: ctrl.signal,
           headers: { Authorization: `Bearer ${getToken() ?? ""}` },

@@ -1,0 +1,58 @@
+name: بسته‌ی Edge (Supabase)
+
+# supabase/functions/dist/api.js همان خروجی ساخت روتر API است و در Git نگه داشته می‌شود.
+# این کار بررسی می‌کند که فایل کامیت‌شده با کد منبع همگام است، تا Edge Function روی کد قدیمی نرود.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "supabase/**"
+      - "src/app/api/**"
+      - "src/lib/server/**"
+      - "src/lib/**"
+      - "src/db/**"
+      - "scripts/edge/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/edge.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "src/app/api/**"
+      - "src/lib/server/**"
+      - "src/lib/**"
+      - "src/db/**"
+      - "scripts/edge/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: نصب وابستگی‌ها
+        run: npm ci --legacy-peer-deps
+
+      - name: ساخت بسته‌ی Edge
+        run: node scripts/edge/build.mjs
+
+      - name: بررسی همگامی فایل کامیت‌شده
+        run: |
+          if ! git diff --quiet -- supabase/functions/dist/api.js; then
+            echo "supabase/functions/dist/api.js با کد منبع همگام نیست؛ node scripts/edge/build.mjs را اجرا و فایل را کامیت کنید."
+            git --no-pager diff --stat -- supabase/functions/dist/api.js
+            exit 1
+          fi
+          echo "بسته‌ی Edge همگام است."
