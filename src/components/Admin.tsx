@@ -1,6 +1,9 @@
 "use client";
 
-import { saveFile } from "@/lib/native";
+import { saveFile, isNativeApp } from "@/lib/native";
+import { saveToHamdelFolder } from "@/lib/hamdelFolder";
+import { encryptVault, isVaultText, passphraseProblem } from "@/lib/vault";
+import { openVaultFile } from "@/lib/exportVault";
 import { useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -995,6 +998,10 @@ function DataTab({ actor }: { actor: User }) {
 
   // بازیابی
   const [pending, setPending] = useState<{ name: string; json: string; counts: Partial<Record<BackupKey, number>> } | null>(null);
+  const [bkPass, setBkPass] = useState("");
+  const [bkPass2, setBkPass2] = useState("");
+  const [vaultFile, setVaultFile] = useState<{ name: string; text: string } | null>(null);
+  const [vaultPass, setVaultPass] = useState("");
   const [impSel, setImpSel] = useState<Set<BackupKey>>(new Set());
   const [mode, setMode] = useState<"merge" | "replace">("merge");
   const [busy, setBusy] = useState(false);
@@ -1021,25 +1028,65 @@ function DataTab({ actor }: { actor: User }) {
 
   const download = async () => {
     if (expSel.size === 0) return toast("error", "حداقل یک بخش را برای پشتیبان‌گیری انتخاب کنید");
+    const problem = passphraseProblem(bkPass);
+    if (problem) return toast("error", problem);
+    if (bkPass !== bkPass2) return toast("error", "تکرار رمز بکاپ با رمز اول یکسان نیست");
     const keys = ALL_BACKUP_KEYS.filter((k) => expSel.has(k));
-    const blob = new Blob([exportSelected(keys)], { type: "application/json" });
-    await saveFile(blob, `hamdel-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    toast("success", `فایل پشتیبان با ${fa(keys.length)} بخش دانلود شد`);
+    const sealed = await encryptVault(exportSelected(keys), bkPass);
+    const name = `hamdel-backup-${new Date().toISOString().slice(0, 10)}-${Date.now().toString(36)}.hamdel`;
+    if (isNativeApp()) {
+      // اپ: در پوشه‌ی HAMDEL روی گوشی می‌ماند و با حذف برنامه پاک نمی‌شود
+      await saveToHamdelFolder(name, sealed);
+    } else {
+      await saveFile(new Blob([sealed], { type: "application/octet-stream" }), name);
+    }
+    setBkPass("");
+    setBkPass2("");
+    toast("success", `فایل پشتیبان رمزدار با ${fa(keys.length)} بخش ساخته شد${isNativeApp() ? " و در پوشه‌ی HAMDEL ذخیره شد" : ""}`);
   };
 
   const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    const json = await f.text();
+    const text = await f.text();
+    if (isVaultText(text)) {
+      setVaultPass("");
+      setVaultFile({ name: f.name, text });
+      return;
+    }
+    loadBackupJson(f.name, text);
+  };
+
+  const loadBackupJson = (name: string, json: string) => {
     const r = inspectBackup(json);
     if (!r.ok || !r.counts) {
       toast("error", r.error ?? "فایل معتبر نیست");
       return;
     }
-    setPending({ name: f.name, json, counts: r.counts });
+    setPending({ name, json, counts: r.counts });
     setImpSel(new Set(Object.keys(r.counts) as BackupKey[]));
     setMode("merge");
+  };
+
+  const unlockVault = async () => {
+    if (!vaultFile) return;
+    setBusy(true);
+    try {
+      const opened = await openVaultFile(vaultFile.text, vaultPass);
+      setVaultFile(null);
+      setVaultPass("");
+      if (opened.kind === "export") {
+        await saveFile(opened.blob, opened.name);
+        toast("success", "فایل خروجی گزارش باز شد");
+        return;
+      }
+      loadBackupJson(vaultFile.name, opened.text);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "رمز بکاپ اشتباه است");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const doImport = () => {
@@ -1109,6 +1156,17 @@ function DataTab({ actor }: { actor: User }) {
           onToggle={toggle(expSel, setExpSel)}
           onAll={(all) => setExpSel(all ? new Set(ALL_BACKUP_KEYS) : new Set())}
         />
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="رمز بکاپ (حداقل ۸ نویسه)" required>
+            <PasswordInput value={bkPass} onChange={setBkPass} numeric={false} placeholder="رمز جداگانه‌ی بکاپ" />
+          </Field>
+          <Field label="تکرار رمز بکاپ" required>
+            <PasswordInput value={bkPass2} onChange={setBkPass2} numeric={false} onEnter={download} />
+          </Field>
+        </div>
+        <p className="mt-2 text-[11.5px] font-semibold leading-6 text-amber-600">
+          این رمز ذخیره نمی‌شود. اگر آن را فراموش کنید، فایل پشتیبان قابل بازیابی نیست.
+        </p>
         <Btn className="mt-4" onClick={download}>
           <Download className="size-4" />
           دانلود فایل پشتیبان ({fa(expSel.size)} بخش)
@@ -1128,7 +1186,21 @@ function DataTab({ actor }: { actor: User }) {
           <Upload className="size-4" />
           انتخاب فایل پشتیبان
         </Btn>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={pickFile} />
+        <input ref={fileRef} type="file" accept="application/json,.json,.hamdel" className="hidden" onChange={pickFile} />
+        {vaultFile && (
+          <div className="mt-4 rounded-2xl border border-line p-4 dark:border-white/10">
+            <div className="mb-2 text-[12.5px] font-black text-slate-700 dark:text-slate-200">
+              فایل «{vaultFile.name}» رمزدار است. رمز بکاپ را وارد کنید.
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[200px] flex-1">
+                <PasswordInput value={vaultPass} onChange={setVaultPass} numeric={false} onEnter={unlockVault} autoFocus />
+              </div>
+              <Btn onClick={unlockVault} disabled={!vaultPass || busy}>باز کردن</Btn>
+              <Btn kind="soft" onClick={() => setVaultFile(null)}>انصراف</Btn>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* عملیات خطرناک */}

@@ -7,6 +7,9 @@
 // ----------------------------------------------------------------------------
 
 import { COLLECTION_KEYS, COLLECTION_KINDS, type CollectionKey } from "./collections";
+import { apiUrl } from "./apiBase";
+import { isNativeApp } from "./platform";
+import { writeOfflineSnapshot, readOfflineSnapshot, deleteOfflineSnapshot, type OfflineSnapshot } from "./offline";
 
 export interface ApiErrorLike extends Error {
   status: number;
@@ -68,9 +71,13 @@ export async function api<T = unknown>(
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(opts.body);
   }
+  const method = opts.method ?? (body ? "POST" : "GET");
+  if (readOnly && method !== "GET") {
+    throw makeError("آفلاین هستید؛ این کار فقط با اتصال به اینترنت انجام می‌شود.", 0);
+  }
   let res: Response;
   try {
-    res = await fetch(path, { method: opts.method ?? (body ? "POST" : "GET"), headers, body, cache: "no-store" });
+    res = await fetch(apiUrl(path), { method, headers, body, cache: "no-store" });
   } catch {
     throw makeError("ارتباط با سرور برقرار نشد؛ اتصال اینترنت را بررسی کنید.", 0);
   }
@@ -120,6 +127,20 @@ let retryCount = 0;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let polling = false;
 const serverMemo = new WeakMap<object, string>();
+/** حالت آفلاین: فقط خواندن از snapshot؛ هیچ نوشتنی به سرور یا کش نمی‌رود */
+let readOnly = false;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let snapTimer: ReturnType<typeof setTimeout> | null = null;
+const RETRY_MS = 15_000;
+export const isReadOnly = () => readOnly;
+export const READ_ONLY_MSG = "آفلاین هستید؛ تغییرات ذخیره نمی‌شود تا اتصال برقرار شود.";
+let lastReadOnlyNotice = 0;
+function noticeReadOnly(): void {
+  const now = Date.now();
+  if (now - lastReadOnlyNotice < 8000) return; // جلوگیری از پیام‌های تکراری
+  lastReadOnlyNotice = now;
+  reportError(READ_ONLY_MSG);
+}
 
 function resetAll(): void {
   for (const c of COLLECTION_KEYS) {
@@ -158,6 +179,7 @@ export function getCollection<T>(c: CollectionKey): T {
 
 /** نوشتن کل مجموعه: تفاوت با پایه محاسبه و در صف ارسال قرار می‌گیرد */
 export function setCollection(c: CollectionKey, next: unknown): void {
+  if (readOnly) return noticeReadOnly();
   const b = base[c];
   if (isRecordKind(c)) {
     const obj = (next ?? {}) as Record<string, number>;
@@ -202,6 +224,7 @@ function enqueue(op: Op): void {
 
 /** افزودن فوری یک رکورد که قبلاً در سرور ثبت شده (مثلاً پاسخ ثبت‌نام) */
 export function cacheUpsert(c: CollectionKey, item: { id: string }): void {
+  if (readOnly) return noticeReadOnly();
   const arr = [...(cache[c] as { id: string }[])];
   const idx = arr.findIndex((x) => x.id === item.id);
   if (idx >= 0) arr[idx] = item;
@@ -267,13 +290,33 @@ export function clearLocal(): void {
   pending.clear();
   cursor = 0;
   hydrated = false;
+  readOnly = false;
+  clearRetry();
+  if (snapTimer) clearTimeout(snapTimer);
+  snapTimer = null;
+  void deleteOfflineSnapshot();
   resetAll();
   emit();
 }
 
 /** بارگذاری کامل داده‌های قابل مشاهده برای کاربر جاری */
 export async function hydrate(): Promise<void> {
-  const res = await api<{ head: number; rows: Row[] }>("/api/state");
+  let res: { head: number; rows: Row[] };
+  try {
+    res = await api<{ head: number; rows: Row[] }>("/api/state");
+  } catch (err) {
+    // بدون اینترنت در اپ: آخرین داده‌ی ذخیره‌شده‌ی همین کاربر را فقط‌خواندنی نشان بده
+    if ((err as ApiErrorLike).status === 0 && isNativeApp()) {
+      const snap = await readOfflineSnapshot(ownerKey());
+      if (snap) {
+        restoreFromSnapshot(snap);
+        return;
+      }
+    }
+    throw err;
+  }
+  readOnly = false;
+  clearRetry();
   // کش را از نو بسازیم، ولی تغییرات محلی هنوز ارسال‌نشده را روی آن بگذاریم
   for (const c of COLLECTION_KEYS) {
     cache[c] = isRecordKind(c) ? {} : [];
@@ -285,7 +328,62 @@ export async function hydrate(): Promise<void> {
   cursor = res.head;
   hydrated = true;
   startSync();
+  scheduleSnapshot();
   emit();
+}
+
+function ownerKey(): string {
+  const s = getSession();
+  if (!s) return "";
+  return s.dev ? "dev" : (s.userId ?? "");
+}
+
+function restoreFromSnapshot(snap: OfflineSnapshot): void {
+  for (const c of COLLECTION_KEYS) {
+    cache[c] = snap.cache[c] ?? (isRecordKind(c) ? {} : []);
+    base[c] = new Map();
+  }
+  serverRev.clear();
+  pending.clear();
+  cursor = snap.head;
+  hydrated = true;
+  readOnly = true;
+  if (typeof window !== "undefined") window.addEventListener("online", retryNow);
+  scheduleRetry();
+  emit();
+}
+
+const retryNow = () => {
+  clearRetry();
+  hydrate().catch((err: unknown) => {
+    if ((err as ApiErrorLike).status === 401) expireSession();
+    else scheduleRetry();
+  });
+};
+
+function scheduleRetry(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(retryNow, RETRY_MS);
+}
+
+function clearRetry(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  if (typeof window !== "undefined") window.removeEventListener("online", retryNow);
+}
+
+/** ذخیره‌ی اسنپ‌شات با تأخیر کوتاه (فقط اپ اندروید و فقط وقتی آنلاین است) */
+function scheduleSnapshot(): void {
+  if (!isNativeApp() || readOnly) return;
+  if (snapTimer) clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => {
+    snapTimer = null;
+    const owner = ownerKey();
+    if (!owner || readOnly) return;
+    void writeOfflineSnapshot({ v: 1, owner, head: cursor, savedAt: Date.now(), cache: { ...cache } }).catch(
+      () => undefined,
+    );
+  }, 1500);
 }
 
 function overlayPending(): void {
@@ -377,13 +475,14 @@ function expireSession(): void {
 // ---------------------------------------------------------------------------
 
 async function poll(): Promise<void> {
-  if (!hydrated || polling || !getToken()) return;
+  if (!hydrated || polling || !getToken() || readOnly) return;
   polling = true;
   try {
     let since = Math.max(0, cursor - OVERLAP);
     for (let guard = 0; guard < 50; guard++) {
       const res = await api<{ changes: Row[]; head: number; hasMore: boolean }>(`/api/state/changes?since=${since}`);
       applyRows(res.changes);
+      if (res.changes.length) scheduleSnapshot();
       cursor = Math.max(cursor, res.head);
       if (!res.hasMore || res.changes.length === 0) break;
       since = res.changes[res.changes.length - 1].rev;

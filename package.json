@@ -7,7 +7,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node scripts/e2e/run.mjs"
+    "test:e2e": "node scripts/e2e/run.mjs",
+    "build:native": "node scripts/build-native.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",
@@ -38,6 +39,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@types/web-push": "^3.6.4",
+    "esbuild": "^0.25.12",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
     "postcss": "8.5.8",

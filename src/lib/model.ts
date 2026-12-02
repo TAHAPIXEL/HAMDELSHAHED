@@ -10,6 +10,7 @@ import {
   getCollection,
   getSession,
   hydrate,
+  isReadOnly,
   setCollection,
   setSession as storeSetSession,
   type ApiErrorLike,
@@ -444,7 +445,7 @@ export function ensureSeed() {
   // گروه‌های خودکار کلاسِ نسخه‌های قبلی (در صورت وجود) پاک می‌شوند.
   const chats = DB.chats();
   const legacy = chats.filter((c) => (c.type as string) === "class_group");
-  if (legacy.length) {
+  if (legacy.length && !isReadOnly()) {
     const ids = new Set(legacy.map((c) => c.id));
     DB.saveChats(chats.filter((c) => !ids.has(c.id)));
     DB.saveMessages(DB.messages().filter((m) => !ids.has(m.chatId)));

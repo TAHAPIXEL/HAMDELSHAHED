@@ -59,6 +59,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- پوشه‌ی HAMDEL در اندروید ۹ و پایین‌تر: از اندروید ۱۰ به بعد لازم نیست -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <!-- دوربین و میکروفون فقط وقتی کاربر بخواهد درخواست می‌شوند (Capacitor) -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

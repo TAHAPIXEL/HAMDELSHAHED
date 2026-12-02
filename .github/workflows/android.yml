@@ -7,8 +7,11 @@ on:
       - "android/**"
       - "capacitor.config.json"
       - "native-www/**"
-      - "src/lib/native.ts"
-      - "src/lib/live.ts"
+      - "src/**"
+      - "public/**"
+      - "scripts/build-native.mjs"
+      - "next.config.ts"
+      - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/android.yml"
@@ -40,6 +43,12 @@ jobs:
 
       - name: نصب وابستگی‌ها
         run: npm ci --legacy-peer-deps
+
+      - name: ساخت فایل‌های استاتیک سایت برای APK
+        env:
+          # آدرس عمومی Edge Function روی Supabase (کلید سرویس اینجا نیست)
+          NEXT_PUBLIC_API_BASE: https://musmyiwumgeffafxsmdd.supabase.co/functions/v1/api
+        run: npm run build:native
 
       - name: همگام‌سازی Capacitor
         run: npx cap sync android
