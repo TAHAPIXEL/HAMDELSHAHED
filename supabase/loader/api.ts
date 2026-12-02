@@ -1,4 +1,4 @@
-// بارگذار تابع Edge با نام «api» (نسخه‌ی ۳)
+// بارگذار تابع Edge با نام «api» (نسخه‌ی ۴)
 // ۱) خطاهای مدیریت‌نشده را ثبت و مهار می‌کند تا کل worker بسته نشود (پاسخ‌ها خطای JSON دارند).
 // ۲) کد سرور در سطح ماژول به process.env نیاز دارد؛ اگر process در اجراکننده نباشد، سازگار ساخته می‌شود.
 const safeEnvGet = (k: string): string | undefined => {
@@ -39,5 +39,28 @@ if (!g.process || !g.process.env) {
     },
   }) as Record<string, string | undefined>;
   g.process = Object.assign({}, np, { env }) as unknown as EnvProc;
+}
+// ۳) اتصال مستقیم به پایگاه‌داده (db.<ref>.supabase.co) فقط IPv6 دارد؛ Edge Function از طریق Session pooler (IPv4) وصل می‌شود.
+//    اگر DATABASE_URL تنظیم نشده باشد، آدرس pooler از همان SUPABASE_DB_URL ساخته می‌شود (بدون نیاز به رمز جدید).
+const POOLER_HOST = "aws-0-eu-central-1.pooler.supabase.com";
+{
+  const env = g.process!.env;
+  const raw = env.SUPABASE_DB_URL;
+  if (!env.DATABASE_URL && raw) {
+    try {
+      const u = new URL(raw);
+      const m = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(u.hostname);
+      if (m) {
+        u.hostname = POOLER_HOST;
+        u.port = "5432";
+        u.username = `postgres.${m[1]}`;
+        env.DATABASE_URL = u.toString();
+      } else {
+        env.DATABASE_URL = raw;
+      }
+    } catch {
+      env.DATABASE_URL = raw;
+    }
+  }
 }
 await import("https://raw.githubusercontent.com/TAHAPIXEL/HAMDELSHAHED/c9592c90cb9d1030739b49ddb4d96ec2d65730a0/supabase/functions/dist/api.js");
