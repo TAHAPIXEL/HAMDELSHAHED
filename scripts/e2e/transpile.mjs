@@ -14,6 +14,9 @@ for (const name of ["collections", "store", "model", "draftstore", "apiBase", "p
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   js = js.replace(/from "\.\/(\w+)"/g, 'from "./$1.mjs"');
+  // افزونه‌ی Capacitor در Node با نسخه‌ی حافظه‌ای جایگزین می‌شود
+  js = js.replace(/"@capacitor\/filesystem"/g, '"./fs-stub.mjs"');
   writeFileSync(join(out, `${name}.mjs`), js);
 }
+writeFileSync(join(out, "fs-stub.mjs"), readFileSync(join(root, "scripts/e2e/fs-stub.mjs")));
 console.log("TRANSPILED", out);
