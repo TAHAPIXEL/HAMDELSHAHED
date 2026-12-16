@@ -90,6 +90,11 @@ test("preset names contain neither ایتا nor Eitaa/eitaa", () => {
   }
 });
 
+test("preset labels are unique (no two themes share a name)", () => {
+  const labels = theme.THEME_PRESETS.map((p) => p.label);
+  assert.equal(new Set(labels).size, labels.length, labels.join(" | "));
+});
+
 test("preset ids are unchanged (stored themes keep working)", () => {
   const ids = theme.THEME_PRESETS.map((p) => p.id);
   assert.ok(ids.includes("eitaa-dark"));
