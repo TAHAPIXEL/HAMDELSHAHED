@@ -58,7 +58,7 @@ const BASE_DARK: ThemeValues = {
   otherText: "",
   appBg: "",
   surface: "",
-  chatBg: "#0b0c0e",
+  chatBg: "#161616",
   chatBg2: "",
   chatAngle: 135,
   texture: "doodle",
@@ -87,8 +87,8 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "eitaa-dark", label: "ایتا شب · Eitaa Night", hint: "سبز و بنفش، پیش‌فرض ایتا", values: BASE_DARK },
-  { id: "eitaa-light", label: "ایتا روز · Eitaa Day", hint: "سبز روشن، پیش‌فرض ایتا", values: BASE_LIGHT },
+  { id: "eitaa-dark", label: "شب · Eitaa Night", hint: "سبز و بنفش، پیش‌فرض ایتا", values: BASE_DARK },
+  { id: "eitaa-light", label: "روز · Eitaa Day", hint: "سبز روشن، پیش‌فرض ایتا", values: BASE_LIGHT },
   {
     id: "tg-dark",
     label: "شب آبی · Night Blue",
@@ -184,6 +184,11 @@ export function normalizeTheme(raw: unknown): ThemeSettings {
 
   const mode = r.mode === "light" ? "light" : "dark";
   const isLight = mode === "light";
+  // زمینه‌ی گفتگوی تیره همان پایه‌ی تیره‌ی برنامه است؛ مقدار قدیمی #0b0c0e (تیره‌ی سیاه‌تر) به همین پایه تبدیل می‌شود
+  const chatFor = (v: unknown): string => {
+    const c = color(v, isLight ? "#e4ebe6" : "#161616");
+    return !isLight && c === "#0b0c0e" ? "#161616" : c;
+  };
   return {
     presetId: str(r.presetId, "custom", 40),
     mode,
@@ -194,7 +199,7 @@ export function normalizeTheme(raw: unknown): ThemeSettings {
     otherText: colorOrAuto(r.otherText),
     appBg: colorOrAuto(r.appBg),
     surface: colorOrAuto(r.surface),
-    chatBg: color(r.chatBg, isLight ? "#e4ebe6" : "#0b0c0e"),
+    chatBg: chatFor(r.chatBg),
     chatBg2: colorOrAuto(r.chatBg2),
     chatAngle: num(r.chatAngle, D.chatAngle, 0, 360),
     texture,
@@ -246,6 +251,8 @@ export function themeVars(input: Partial<ThemeSettings>): { dark: boolean; vars:
   };
 
   const dark = s.mode !== "light";
+  // زمینه‌ی گفتگوی تیره با پایه‌ی برنامه یکی است (مقدار قدیمی #0b0c0e یک‌دست نبود)
+  const chatIn = dark && s.chatBg === "#0b0c0e" ? "#161616" : s.chatBg;
   const accent = pick(s.accent, "#58b662");
   const mineC = pick(s.mine, "#6f3b86");
   const base = dark
@@ -265,7 +272,7 @@ export function themeVars(input: Partial<ThemeSettings>): { dark: boolean; vars:
   const line = dark ? mix("#ffffff", surface, 0.1) : "#e3e7ed";
   const lineStrong = dark ? mix("#ffffff", surface, 0.2) : "#cfd6df";
   // حباب‌ها باید همیشه از زمینه‌ی گفتگو به‌خوبی جدا باشند: اگر کنتراست کم بود، روشن‌تر/تیره‌تر می‌شوند
-  const chatRef = pick(s.chatBg, dark ? "#0b0c0e" : "#e4ebe6");
+  const chatRef = pick(chatIn, dark ? "#161616" : "#e4ebe6");
   const contrast = (a: string, b: string): number => {
     const l1 = lum(a);
     const l2 = lum(b);
@@ -341,7 +348,7 @@ export function themeVars(input: Partial<ThemeSettings>): { dark: boolean; vars:
   set("--t-texture-size", texKey ? "var(--t-tex-size-" + texKey + ")" : "auto");
 
   // ---- زمینه‌ی گفتگو: رنگ یا گرادیان + تصویر دلخواه با تیرگی ----
-  const c1 = pick(s.chatBg, dark ? "#0b0c0e" : "#e4ebe6");
+  const c1 = pick(chatIn, dark ? "#161616" : "#e4ebe6");
   const c2 = isHex(s.chatBg2) ? (s.chatBg2 as string) : "";
   const angle = num(s.chatAngle, 135, 0, 360);
   set("--t-wallpaper-bg", c1);
