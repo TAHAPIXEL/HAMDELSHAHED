@@ -87,8 +87,8 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "eitaa-dark", label: "شب · Eitaa Night", hint: "سبز و بنفش، پیش‌فرض ایتا", values: BASE_DARK },
-  { id: "eitaa-light", label: "روز · Eitaa Day", hint: "سبز روشن، پیش‌فرض ایتا", values: BASE_LIGHT },
+  { id: "eitaa-dark", label: "شب · Night", hint: "سبز و بنفش، پیش‌فرض ایتا", values: BASE_DARK },
+  { id: "eitaa-light", label: "روز · Day", hint: "سبز روشن، پیش‌فرض ایتا", values: BASE_LIGHT },
   {
     id: "tg-dark",
     label: "شب آبی · Night Blue",

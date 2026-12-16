@@ -83,8 +83,11 @@ test("no dark preset falls back to the old #0b0c0e chat colour", () => {
   }
 });
 
-test("preset names no longer contain the word ایتا", () => {
-  for (const p of theme.THEME_PRESETS) assert.ok(!p.label.includes("ایتا"), p.label);
+test("preset names contain neither ایتا nor Eitaa/eitaa", () => {
+  for (const p of theme.THEME_PRESETS) {
+    assert.ok(!p.label.includes("ایتا"), p.label);
+    assert.ok(!/eitaa/i.test(p.label), p.label);
+  }
 });
 
 test("preset ids are unchanged (stored themes keep working)", () => {
