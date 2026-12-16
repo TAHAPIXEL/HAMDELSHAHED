@@ -87,8 +87,8 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "eitaa-dark", label: "شب سبز · Green Night", hint: "سبز و بنفش، پیش‌فرض ایتا", values: BASE_DARK },
-  { id: "eitaa-light", label: "روز · Day", hint: "سبز روشن، پیش‌فرض ایتا", values: BASE_LIGHT },
+  { id: "eitaa-dark", label: "شب سبز · Green Night", hint: "سبز و بنفش، پیش‌فرض", values: BASE_DARK },
+  { id: "eitaa-light", label: "روز سبز · Green Day", hint: "سبز روشن، پیش‌فرض", values: BASE_LIGHT },
   {
     id: "tg-dark",
     label: "شب آبی · Night Blue",
@@ -103,7 +103,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: "midnight",
-    label: "شب · Night",
+    label: "نیمه‌شب · Midnight",
     hint: "مشکی کامل و کم‌نور",
     values: { ...BASE_DARK, accent: "#8b7cf6", mine: "#3b2f63", other: "#111111", appBg: "#000000", chatBg: "#000000", texture: "dots", textureOpacity: 14 },
   },
@@ -115,7 +115,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: "forest",
-    label: "نعنایی · Dracula Mint",
+    label: "نعنایی · Mint",
     hint: "سبز تیره با لوزی",
     values: { ...BASE_DARK, accent: "#4ade80", mine: "#166534", other: "#1a2e22", appBg: "#0c1a12", surface: "#12241a", chatBg: "#0f2418", chatBg2: "#08130d", chatAngle: 170, texture: "diamonds", textureColor: "#86efac", textureOpacity: 9 },
   },
@@ -298,8 +298,10 @@ export function themeVars(input: Partial<ThemeSettings>): { dark: boolean; vars:
   set("--t-surface-3", surface3);
   set("--t-line", line);
   set("--t-line-strong", lineStrong);
-  set("--t-scrim", base.scrim);
-  set("--t-ink", base.ink);
+  // پوشش‌ها و نماهای تمام‌صفحه در حالت تیره همان پس‌زمینه‌ی برنامه‌اند (نه سیاه مطلق)
+  set("--t-scrim", dark ? bg : base.scrim);
+  // سطح «ink» در حالت تیره همان رنگ کارت‌هاست تا تیره‌ها یکدست باشند
+  set("--t-ink", dark ? surface : base.ink);
   set("--t-other", otherC);
   set("--t-other-text", otherText);
   set("--t-mine", mineC2);

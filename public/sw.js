@@ -138,11 +138,11 @@ async function renderNotifImage(data) {
   const canvas = new OffscreenCanvas(W, H);
   const ctx = canvas.getContext("2d");
   const accent = p.accent || "#4fa85c";
-  ctx.fillStyle = p.bg || "#0f1115";
+  ctx.fillStyle = p.bg || "#161616";
   ctx.fillRect(0, 0, W, H);
   // کارت مرکزی
   const r = 56;
-  ctx.fillStyle = p.surface || "#1c2029";
+  ctx.fillStyle = p.surface || "#1e1e1e";
   ctx.beginPath();
   ctx.roundRect(40, 40, W - 80, H - 80, r);
   ctx.fill();

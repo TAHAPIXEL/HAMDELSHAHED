@@ -31,7 +31,7 @@ export function AttachSheet({
   };
   return (
     <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label="پیوست">
-      <button className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} aria-label="بستن" />
+      <button className="absolute inset-0 bg-scrim/45 backdrop-blur-[2px]" onClick={onClose} aria-label="بستن" />
       <div className="anim-pop absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-[26px] bg-ink pb-[max(env(safe-area-inset-bottom),14px)] text-white shadow-2xl">
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-surface/25" />
         <div className="grid grid-cols-4 gap-2 px-4 pb-2 pt-4">
