@@ -95,6 +95,23 @@ test("preset labels are unique (no two themes share a name)", () => {
   assert.equal(new Set(labels).size, labels.length, labels.join(" | "));
 });
 
+test("default dark: scrim and ink follow the same ordinary-dark family (no AMOLED black)", () => {
+  const v = vars(theme.DEFAULT_THEME);
+  assert.equal(v["--t-scrim"], v["--t-bg"]);
+  assert.equal(v["--t-ink"], v["--t-surface"]);
+  for (const k of ["--t-bg", "--t-surface", "--t-surface-2", "--t-surface-3", "--t-nav", "--t-ink", "--t-scrim", "--t-wallpaper-bg"]) {
+    const hex = v[k];
+    const sum = [1, 3, 5].reduce((a, i) => a + parseInt(hex.slice(i, i + 2), 16), 0);
+    assert.ok(sum >= 45, `${k} = ${hex} is near-black`);
+  }
+});
+
+test("midnight keeps its pure-black surfaces", () => {
+  const v = vars({ ...theme.DEFAULT_THEME, ...theme.presetValues("midnight") });
+  assert.equal(v["--t-bg"], "#000000");
+  assert.equal(v["--t-scrim"], "#000000");
+});
+
 test("preset ids are unchanged (stored themes keep working)", () => {
   const ids = theme.THEME_PRESETS.map((p) => p.id);
   assert.ok(ids.includes("eitaa-dark"));

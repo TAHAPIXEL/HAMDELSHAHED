@@ -1039,7 +1039,7 @@ function ChatWindow({ chat, user, onBack }: { chat: Chat; user: User; onBack: ()
         ))}
       </div>
 
-      {/* نوار ارسال — کپسول تیره مثل تلگرام/ایتا: ایموجی، ورودی، گیره و میکروفون یا ارسال */}
+      {/* نوار ارسال — کپسول تیره مثل تلگرام: ایموجی، ورودی، گیره و میکروفون یا ارسال */}
       <div className="px-2.5 pb-2.5 pt-2 sm:px-4 sm:pb-3">
         {canPost ? (
           <>
