@@ -33,10 +33,3 @@ coverage
 /desktop/dist/
 /desktop/src-tauri/target/
 /desktop/src-tauri/gen/
-
-# ساخت APK (خروجی تولیدی)
-/.native-build/
-/native-www/
-
-# خروجی bundle برای Supabase Edge Function (تولیدی)
-/.edge-build/

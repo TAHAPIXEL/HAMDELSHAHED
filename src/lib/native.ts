@@ -4,10 +4,11 @@
 // ----------------------------------------------------------------------------
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { isNativeApp } from "./platform";
 
 /** آیا صفحه داخل برنامه‌ی اندروید (APK) باز شده است؟ */
-export { isNativeApp };
+export function isNativeApp(): boolean {
+  return typeof window !== "undefined" && Capacitor.isNativePlatform();
+}
 
 interface ScreenSharePlugin {
   start(): Promise<{ started: boolean }>;
