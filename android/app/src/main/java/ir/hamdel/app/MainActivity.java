@@ -35,7 +35,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ClassroomPlugin.class);
         registerPlugin(AppPermissionsPlugin.class);
         registerPlugin(HamdelNotifyPlugin.class);
-        registerPlugin(HamdelFilesPlugin.class);
         super.onCreate(savedInstanceState);
         captureOpenIntent(getIntent());
     }

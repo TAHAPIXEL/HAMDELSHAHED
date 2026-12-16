@@ -1,4 +1,4 @@
-import { normalizeTheme } from "./theme";
+import { normalizeTheme, themeVars } from "./theme";
 
 /**
  * تنظیمات اعلان‌ها (مشترک بین سرور و کلاینت).
@@ -124,10 +124,12 @@ export interface PollResult {
 export function paletteOf(rawTheme: unknown): Palette {
   const t = normalizeTheme(rawTheme);
   const dark = t.mode === "dark";
+  // همان متغیرهای پوسته‌ی برنامه: اعلان‌ها و صفحه‌ها دقیقاً یک رنگ دارند
+  const v = themeVars(t).vars;
   return {
     accent: t.accent,
-    bg: t.appBg || (dark ? "#0f1115" : "#f4f6fb"),
-    surface: t.surface || (dark ? "#1c2029" : "#ffffff"),
+    bg: v["--t-bg"],
+    surface: v["--t-surface"],
     text: dark ? "#f1f5f9" : "#0f172a",
     mode: t.mode,
   };

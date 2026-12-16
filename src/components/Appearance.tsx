@@ -302,7 +302,7 @@ export function AppearanceCard({ bare = false }: { bare?: boolean } = {}) {
   const sKey = JSON.stringify(s);
   const texVars = useMemo(() => themeVars(JSON.parse(sKey) as ThemeSettings).vars, [sKey]);
   const dark = s.mode !== "light";
-  const fallbackBg = dark ? "#0b0c0e" : "#e4ebe6";
+  const fallbackBg = dark ? "#161616" : "#e4ebe6";
 
   const pickWallpaper = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -332,7 +332,7 @@ export function AppearanceCard({ bare = false }: { bare?: boolean } = {}) {
   const resetAll = () => {
     const v = presetValues("eitaa-dark");
     if (v) update({ ...v, wallpaperUrl: "", wallpaperDim: 0 }, "eitaa-dark");
-    toast("success", "پوسته به ایتا شب برگشت");
+    toast("success", "پوسته به حالت پیش‌فرض برگشت");
   };
 
   return (
@@ -406,7 +406,7 @@ export function AppearanceCard({ bare = false }: { bare?: boolean } = {}) {
             ]}
             value={s.mode}
             // تغییر حالت، زمینه‌ی گفتگو را به پیش‌فرض همان حالت می‌برد (تا گفتگوی تیره در حالت روشن نماند)
-            onChange={(mode) => update(mode === "light" ? { mode, chatBg: "#e4ebe6" } : { mode, chatBg: "#0b0c0e" })}
+            onChange={(mode) => update(mode === "light" ? { mode, chatBg: "#e4ebe6" } : { mode, chatBg: "#161616" })}
           />
         </Section>
 
